@@ -1,4 +1,5 @@
 'use client';
+import { downloadAttachment } from '../lib/api';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, businessApi, BusinessRecord, PageResult } from '@/lib/api';
@@ -342,7 +343,10 @@ export default function LiveModulePage({ module }: { module: LiveModuleKey }) {
     }
   }, [config, filter, keyword, pageNum]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   const totalPages = Math.max(1, Math.ceil(page.total / page.pageSize));
   const summary = useMemo(() => {
@@ -473,12 +477,24 @@ export default function LiveModulePage({ module }: { module: LiveModuleKey }) {
             `标准：${displayValue(item.standardDescription)}\n请输入检查结果`,
           );
           if (resultValue === null) return;
-          const normalText = window.prompt('结果是否正常？输入 Y 或 N', 'Y');
-          if (normalText === null) return;
+          if (!resultValue.trim() && item.required === false) continue;
+          if (!resultValue.trim()) { setError('必填项目需要填写检查结果'); return; }
+          let normal: boolean;
+          if (item.resultType === 'NUMBER' && (item.minValue != null || item.maxValue != null)) {
+            const value = Number(resultValue);
+            if (!Number.isFinite(value)) { setError('数值项目必须输入有效数字'); return; }
+            normal = (item.minValue == null || value >= Number(item.minValue))
+              && (item.maxValue == null || value <= Number(item.maxValue));
+          } else {
+            const normalText = window.prompt('结果是否正常？输入 Y 或 N', 'Y');
+            if (normalText === null) return;
+            if (!['Y', 'N'].includes(normalText.trim().toUpperCase())) { setError('请输入 Y 或 N'); return; }
+            normal = normalText.trim().toUpperCase() === 'Y';
+          }
           itemResults.push({
             inspectionItemId: Number(item.inspectionItemId),
             resultValue,
-            normal: normalText.trim().toUpperCase() !== 'N',
+            normal,
           });
         }
         const normal = itemResults.every((item) => item.normal === true);
@@ -551,7 +567,11 @@ export default function LiveModulePage({ module }: { module: LiveModuleKey }) {
         const remark = window.prompt('请输入重新处理说明');
         if (remark) void action(row.id, 'rework', { remark });
       }}>重新处理</button>}
-      {role === 'ADMIN' && !['COMPLETED', 'CANCELLED'].includes(status) && <button onClick={() => {
+      {role === 'ADMIN' && status === 'CANCELLED' && <button onClick={() => {
+        const reason = window.prompt('请输入重新打开工单的原因');
+        if (reason?.trim()) void action(row.id, 'reopen', { reason });
+      }}>重新打开</button>}
+      {role === 'ADMIN' && ['PENDING_ASSIGNMENT', 'PENDING_ACCEPTANCE'].includes(status) && <button onClick={() => {
         const reason = window.prompt('请输入取消原因');
         if (reason) void action(row.id, 'cancel', { reason });
       }}>取消</button>}
@@ -590,7 +610,7 @@ export default function LiveModulePage({ module }: { module: LiveModuleKey }) {
     </section>
     <p className="module-note"><i>i</i>{config.note}</p>
 
-    {selected && <div className="drawer-layer" onMouseDown={() => setSelected(null)}><aside className="detail-drawer" onMouseDown={(event) => event.stopPropagation()}><div className="drawer-head"><div><span>{config.eyebrow}</span><h2>{displayValue(selected.name ?? selected.taskNo ?? selected.faultNo ?? selected.workOrderNo ?? selected.code)}</h2></div><button onClick={() => setSelected(null)}>×</button></div><div className="detail-list">{Object.entries(selected).map(([key, value]) => <div key={key}><span>{config.columns.find((column) => column.key === key)?.label ?? key}</span><strong>{displayValue(value, key)}</strong></div>)}</div><button className="button primary drawer-action" onClick={() => setSelected(null)}>关闭详情</button></aside></div>}
+    {selected && <div className="drawer-layer" onMouseDown={() => setSelected(null)}><aside className="detail-drawer" onMouseDown={(event) => event.stopPropagation()}><div className="drawer-head"><div><span>{config.eyebrow}</span><h2>{displayValue(selected.name ?? selected.taskNo ?? selected.faultNo ?? selected.workOrderNo ?? selected.code)}</h2></div><button onClick={() => setSelected(null)}>×</button></div><div className="detail-list">{Object.entries(selected).map(([key, value]) => <div key={key}><span>{config.columns.find((column) => column.key === key)?.label ?? key}</span><strong>{Array.isArray(value) && key.toLowerCase().includes('imageurls') ? value.map((url, index) => <button key={String(url)} onClick={() => void downloadAttachment(String(url)).catch((error: Error) => setError(error.message))}>下载图片 {index + 1}</button>) : displayValue(value, key)}</strong></div>)}</div><button className="button primary drawer-action" onClick={() => setSelected(null)}>关闭详情</button></aside></div>}
 
     {showForm && config.fields && <div className="modal-layer" onMouseDown={() => !saving && setShowForm(false)}><div className="form-modal" onMouseDown={(event) => event.stopPropagation()}><div className="modal-head"><div><span>{config.eyebrow}</span><h2>{editingId == null ? `新增${config.title}` : `编辑${config.title}`}</h2></div><button disabled={saving} onClick={() => setShowForm(false)}>×</button></div><div className="form-grid">{config.fields.map((field) => <label key={field.key}><span>{field.label}{field.required ? ' *' : ''}</span>{field.type === 'textarea' ? <textarea value={String(form[field.key] ?? '')} onChange={(event) => setForm({ ...form, [field.key]: event.target.value })} /> : field.type === 'select' ? <select value={String(form[field.key] ?? '')} onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}>{field.options?.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select> : field.type === 'boolean' ? <input type="checkbox" checked={Boolean(form[field.key])} onChange={(event) => setForm({ ...form, [field.key]: event.target.checked })} /> : <input type={field.type === 'number-list' ? 'text' : field.type ?? 'text'} value={String(form[field.key] ?? '')} onChange={(event) => setForm({ ...form, [field.key]: event.target.value })} />}</label>)}</div><p className="modal-tip">确认后将提交到后端并写入数据库，业务规则由后端校验。</p><div className="modal-actions"><button className="button secondary" disabled={saving} onClick={() => setShowForm(false)}>取消</button><button className="button primary" disabled={saving} onClick={() => void save()}>{saving ? '正在提交…' : '确认提交'}</button></div></div></div>}
     {toast && <div className="app-toast">✓ {toast}</div>}

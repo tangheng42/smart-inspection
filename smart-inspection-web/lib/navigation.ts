@@ -6,6 +6,7 @@ export type NavigationItem = {
 };
 
 export const navigation: NavigationItem[] = [
+  { href: '/assistant', label: 'AI 业务助手', short: '智', group: '工作台' },
   { href: '/dashboard', label: '运营总览', short: '总', group: '工作台' },
   { href: '/users', label: '用户管理', short: '人', group: '基础资料' },
   { href: '/areas', label: '区域管理', short: '区', group: '基础资料' },

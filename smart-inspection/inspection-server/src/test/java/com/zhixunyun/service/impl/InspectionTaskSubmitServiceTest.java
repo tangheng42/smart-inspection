@@ -110,6 +110,44 @@ class InspectionTaskSubmitServiceTest {
         verify(recordMapper, never()).insert(any());
     }
 
+    @Test
+    void optionalItemsMayBeOmitted() {
+        var optional = taskItem(); optional.setInspectionItemId(22L); optional.setRequired(false);
+        when(taskMapper.getTaskItems(1L)).thenReturn(List.of(taskItem(), optional));
+        when(taskMapper.completeTask(eq(1L), eq(2), any())).thenReturn(1);
+        when(taskMapper.completeTaskEquipment(eq(1L), any())).thenReturn(2);
+        service.submit(1L, request(normalResult(101L), normalResult(102L)));
+        verify(recordMapper, times(2)).insertItem(any());
+    }
+    @Test
+    void missingRequiredItemIsRejected() {
+        var result = normalResult(101L); result.setItemResults(List.of());
+        assertError(ErrorCode.INSPECTION_TASK_ITEM_INVALID, () -> service.submit(1L, request(result, normalResult(102L))));
+        verifyNoInteractions(recordMapper);
+    }
+    @Test
+    void unknownItemIsRejectedEvenWhenAllRequiredItemsExist() {
+        var result = normalResult(101L); var extra = itemResult(true, "220"); extra.setInspectionItemId(999L);
+        result.setItemResults(List.of(itemResult(true, "220"), extra));
+        assertError(ErrorCode.INSPECTION_TASK_ITEM_INVALID, () -> service.submit(1L, request(result, normalResult(102L))));
+    }
+    @Test
+    void outOfRangeCannotBeReportedAsNormal() {
+        var snapshot = taskItem(); snapshot.setMaxValue(new java.math.BigDecimal("219.99"));
+        when(taskMapper.getTaskItems(1L)).thenReturn(List.of(snapshot));
+        assertError(ErrorCode.INSPECTION_TASK_RESULT_INCONSISTENT, () -> service.submit(1L, request(normalResult(101L), normalResult(102L))));
+        verifyNoInteractions(recordMapper);
+    }
+    @Test
+    void thresholdsIncludeBoundary() {
+        var snapshot = taskItem(); snapshot.setMinValue(new java.math.BigDecimal("220")); snapshot.setMaxValue(new java.math.BigDecimal("220.00"));
+        when(taskMapper.getTaskItems(1L)).thenReturn(List.of(snapshot));
+        when(taskMapper.completeTask(eq(1L), eq(2), any())).thenReturn(1);
+        when(taskMapper.completeTaskEquipment(eq(1L), any())).thenReturn(2);
+        service.submit(1L, request(normalResult(101L), normalResult(102L)));
+        verify(recordMapper, times(2)).insertItem(any());
+    }
+
     private InspectionTaskSubmitInfo task() {
         InspectionTaskSubmitInfo task = new InspectionTaskSubmitInfo();
         task.setId(1L);

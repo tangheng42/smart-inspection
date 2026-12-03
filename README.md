@@ -6,6 +6,8 @@
 
 设备与区域管理、巡检项目与计划、巡检任务与记录、异常上报、维修工单、统计看板、用户权限、文件上传和站内通知。
 
+AI 助手提供聊天界面、对话接口和 Java 工具网关。助手需要单独运行 Python 服务，并通过 `ai-gateway` 配置启用。参见 [Java 工具网关接入说明](smart-inspection/docs/Java工具网关接入与验证说明.md)。
+
 ## 目录
 
 - `smart-inspection/`：Maven 多模块后端，包含 common、pojo、server。

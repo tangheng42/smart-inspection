@@ -266,6 +266,24 @@ public class WorkOrderServiceImpl implements WorkOrderService {
                 WorkOrderOperationType.CANCEL, normalizedReason, now);
     }
 
+    /**
+     * 管理员将已取消工单重新置为待分配，并记录非空重开原因；版本条件防止并发覆盖。
+     */
+    @Override
+    @Transactional
+    @OperationLog(value = "重新打开维修工单", businessType = "WORK_ORDER")
+    public void reopen(Long workOrderId, String reason) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
+        WorkOrder workOrder = requireWorkOrder(workOrderId);
+        requireStatus(workOrder, WorkOrderStatus.CANCELLED);
+        String normalizedReason = requireText(reason);
+        if (mapper.reopen(workOrderId, workOrder.getVersion()) == 0) {
+            throw new BusinessException(ErrorCode.WORK_ORDER_STATUS_CONFLICT);
+        }
+        saveOperation(workOrder, WorkOrderStatus.CANCELLED, WorkOrderStatus.PENDING_ASSIGNMENT,
+                WorkOrderOperationType.REOPEN, normalizedReason, LocalDateTime.now(BUSINESS_ZONE));
+    }
+
     private WorkOrder requireWorkOrder(Long workOrderId) {
         WorkOrder workOrder = mapper.getById(workOrderId);
         if (workOrder == null) {

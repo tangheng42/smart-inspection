@@ -11,5 +11,7 @@ public class MinioProperties {
     private String accessKey;
     private String secretKey;
     private String bucketName;
+    /** Legacy setting retained for config compatibility; business attachments are always private. */
+    @Deprecated
     private boolean publicRead;
 }

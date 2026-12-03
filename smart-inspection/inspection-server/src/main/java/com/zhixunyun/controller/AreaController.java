@@ -1,6 +1,7 @@
 package com.zhixunyun.controller;
 
 import java.util.List;
+import com.zhixunyun.annotation.RequireRole;
 
 import com.zhixunyun.dto.AreaCreateDTO;
 import com.zhixunyun.dto.AreaQueryDTO;
@@ -50,6 +51,7 @@ public class AreaController {
      */
     @PostMapping
     @Operation(summary = "新增区域")
+    @RequireRole("ADMIN")
     public Result<IdVO> addArea(
             @Valid @RequestBody AreaCreateDTO dto) {
 
@@ -88,6 +90,7 @@ public class AreaController {
      */
     @PutMapping("/{areaId}")
     @Operation(summary = "修改区域")
+    @RequireRole("ADMIN")
     public Result<Void> updateArea(
             @PathVariable("areaId") Long areaId,
             @Valid @RequestBody AreaCreateDTO dto) {
@@ -102,6 +105,7 @@ public class AreaController {
      */
     @PatchMapping("/{areaId}/status")
     @Operation(summary = "启用或停用区域")
+    @RequireRole("ADMIN")
     public Result<Void> changeAreaStatus(
             @PathVariable("areaId") Long areaId,
             @Valid @RequestBody AreaStatusDTO dto) {

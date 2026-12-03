@@ -98,6 +98,13 @@ public class WorkOrderController {
         return Result.success();
     }
 
+    @PostMapping("/{workOrderId}/reopen")
+    @RequireRole("ADMIN")
+    public Result<Void> reopen(@PathVariable Long workOrderId, @RequestBody @Valid ReasonDTO request) {
+        service.reopen(workOrderId, request.getReason());
+        return Result.success();
+    }
+
     @PostMapping("/{workOrderId}/cancel")
     @RequireRole("ADMIN")
     public Result<Void> cancel(

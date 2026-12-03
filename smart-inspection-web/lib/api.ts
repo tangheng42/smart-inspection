@@ -291,3 +291,20 @@ export const notificationApi = {
     return apiRequest<null>('/notifications/read-all', { method: 'PATCH' });
   },
 };
+
+/** Downloads private attachments through the authenticated API. Stored URLs remain identifiers. */
+export async function downloadAttachment(url: string) {
+  const token = getToken();
+  const response = await fetch(`${API_BASE_URL}/files/content${buildQuery({ url })}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok || response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('无法下载附件，请检查登录状态和访问权限');
+  }
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = url.split('/').pop() || 'inspection-image';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+}

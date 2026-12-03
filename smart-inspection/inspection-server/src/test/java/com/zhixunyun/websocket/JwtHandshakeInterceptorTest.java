@@ -21,13 +21,21 @@ class JwtHandshakeInterceptorTest {
     private static final String SECRET =
             "smart-inspection-test-secret-key-123456789";
 
+    private com.zhixunyun.service.TokenValidationService validator(JwtProperties properties) {
+        var mapper = mock(com.zhixunyun.mapper.UserMapper.class);
+        var user = new com.zhixunyun.entity.User();
+        user.setId(3L); user.setRoleCode("MAINTAINER"); user.setEnabled(1); user.setTokenVersion(0L);
+        org.mockito.Mockito.when(mapper.getById(3L)).thenReturn(user);
+        return new com.zhixunyun.service.TokenValidationService(properties, mapper);
+    }
+
     @Test
     void validTokenShouldBindUserToWebSocketSession() {
         JwtProperties properties = new JwtProperties();
         properties.setSecretKey(SECRET);
         properties.setTtl(60_000L);
         String token = JwtUtil.createJWT(SECRET, 60_000L,
-                Map.of("userId", 3L, "roleCode", "MAINTAINER"));
+                Map.of("userId", 3L, "roleCode", "MAINTAINER", "tokenVersion", 0L));
         MockHttpServletRequest servletRequest = new MockHttpServletRequest();
         servletRequest.setScheme("ws");
         servletRequest.setServerName("localhost");
@@ -38,7 +46,7 @@ class JwtHandshakeInterceptorTest {
         ServletServerHttpResponse response = new ServletServerHttpResponse(servletResponse);
         Map<String, Object> attributes = new HashMap<>();
 
-        boolean accepted = new JwtHandshakeInterceptor(properties)
+        boolean accepted = new JwtHandshakeInterceptor(validator(properties))
                 .beforeHandshake(request, response,
                         mock(WebSocketHandler.class), attributes);
 
@@ -58,7 +66,7 @@ class JwtHandshakeInterceptorTest {
         MockHttpServletResponse servletResponse = new MockHttpServletResponse();
         ServletServerHttpResponse response = new ServletServerHttpResponse(servletResponse);
 
-        boolean accepted = new JwtHandshakeInterceptor(properties)
+        boolean accepted = new JwtHandshakeInterceptor(validator(properties))
                 .beforeHandshake(
                         new ServletServerHttpRequest(servletRequest),
                         response, mock(WebSocketHandler.class), new HashMap<>());

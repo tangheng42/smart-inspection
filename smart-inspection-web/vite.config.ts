@@ -49,6 +49,10 @@ export default defineConfig(async () => {
     server: {
       host: '127.0.0.1',
       port: 3000,
+      proxy: {
+        '/api': { target: process.env.JAVA_API_TARGET || 'http://127.0.0.1:8080', changeOrigin: true },
+        '/ws': { target: process.env.JAVA_API_TARGET || 'http://127.0.0.1:8080', ws: true },
+      },
       ...(isCodexSeatbeltSandbox
         ? { watch: { useFsEvents: false, usePolling: true } }
         : {}),

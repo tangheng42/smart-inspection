@@ -37,7 +37,7 @@ public class InspectionTaskGenerationServiceImpl
      * 锁定计划行后重新判断到期条件，在同一事务内生成任务和快照并推进生成游标。
      * 已有任务先按计划及日期跳过；数据库唯一索引 uk_inspection_task_plan_date
      * 是并发或重复调度时的最终防重保障。
-     */
+     */ //todo 研究计划和任务
     @Override
     @Transactional
     public boolean generateOnePlan(Long planId, LocalDateTime now) {
@@ -113,6 +113,10 @@ public class InspectionTaskGenerationServiceImpl
         taskMapper.batchInsertGeneratedItems(items);
     }
 
+    /**
+     * 从本次计划日期的次日寻找下一执行日，超过结束日期或 370 天搜索窗口时返回 null。
+     * 按实际日期匹配周度或月度配置；正常配置入口将每月执行日限制在 1～28 日。
+     */
     private LocalDateTime calculateNext(
             InspectionPlan plan,
             LocalDateTime current,

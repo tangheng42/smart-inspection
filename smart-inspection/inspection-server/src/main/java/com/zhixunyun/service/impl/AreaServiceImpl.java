@@ -56,6 +56,7 @@ public class AreaServiceImpl implements AreaService {
     @Override
     @OperationLog(value = "新增区域", businessType = "AREA")
     public Long createArea(AreaCreateDTO dto) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
 
         Area existArea = areaMapper.getByCode(dto.getCode());
 
@@ -127,6 +128,7 @@ public class AreaServiceImpl implements AreaService {
     @Override
     @OperationLog(value = "修改区域", businessType = "AREA")
     public void updateArea(Long areaId, AreaCreateDTO dto) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
 
         Area area = areaMapper.getById(areaId);
 
@@ -148,6 +150,7 @@ public class AreaServiceImpl implements AreaService {
     @Override
     @OperationLog(value = "启停区域", businessType = "AREA")
     public void changeAreaStatus(Long areaId, AreaStatusDTO dto) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
         Area area = areaMapper.getById(areaId);
         if (area == null) {
             throw new BusinessException(ErrorCode.AREA_NOT_FOUND);

@@ -79,6 +79,7 @@ public class UserController {
      */
     @PostMapping
     @Operation(summary = "新增用户")
+    @RequireRole("ADMIN")
     public Result<IdVO> createUser(
             @Valid @RequestBody UserCreateDTO userCreateDTO) {
 
@@ -107,6 +108,7 @@ public class UserController {
      */
     @GetMapping("/{userId}")
     @Operation(summary = "查询用户详情")
+    @RequireRole("ADMIN")
     public Result<UserDetailVO> getUser(@PathVariable Long userId) {
 
         UserDetailVO userDetailVO = userService.getUser(userId);
@@ -118,6 +120,7 @@ public class UserController {
      * 修改用户基本信息
      */
     @PutMapping("/{userId}")
+    @RequireRole("ADMIN")
     public Result<Void> updateUser(
             @PathVariable("userId") Long userId,
             @Valid @RequestBody UserUpdateDTO dto) {
@@ -132,6 +135,7 @@ public class UserController {
      * 修改用户状态
      */
     @PatchMapping("/{userId}/status")
+    @RequireRole("ADMIN")
     public Result<Void> updateUserStatus(
             @PathVariable Long userId,
             @Valid @RequestBody UserStatusDTO dto) {
@@ -146,6 +150,7 @@ public class UserController {
      */
     @PostMapping("/{userId}/password/reset")
     @Operation(summary = "管理员重置用户密码")
+    @RequireRole("ADMIN")
     public Result<Void> resetPassword(
             @PathVariable Long userId,
             @Valid @RequestBody ResetPasswordDTO dto) {

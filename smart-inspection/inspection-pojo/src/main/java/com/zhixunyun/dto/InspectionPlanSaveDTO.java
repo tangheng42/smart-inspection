@@ -44,6 +44,9 @@ public class InspectionPlanSaveDTO {
     @NotNull(message = "开始日期不能为空")
     private LocalDate startDate;
 
+    /**
+     * 计划有效期结束日期，含当天；为 null 表示不限定结束日期。
+     */
     private LocalDate endDate;
 
     /** 从每次计划执行时刻起算的任务期限，单位为小时。 */

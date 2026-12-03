@@ -66,6 +66,8 @@ public interface WorkOrderMapper {
                @Param("maintainerId") Long maintainerId,
                @Param("version") Integer version);
 
+    int reopen(@Param("workOrderId") Long workOrderId, @Param("version") Integer version);
+
     int cancel(@Param("workOrderId") Long workOrderId,
                @Param("reason") String reason,
                @Param("cancelledAt") LocalDateTime cancelledAt,

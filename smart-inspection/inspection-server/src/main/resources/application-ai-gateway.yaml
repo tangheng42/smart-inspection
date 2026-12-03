@@ -1,0 +1,12 @@
+# 按需启用此配置，内部服务密钥通过环境变量提供。
+# 保留原有 profile，追加 ai-gateway 并设置 AI_GATEWAY_ENABLED=true。
+zhixunyun:
+  ai:
+    gateway:
+      enabled: ${AI_GATEWAY_ENABLED:false}
+      service-key: ${AI_GATEWAY_SERVICE_KEY:}
+      grant-ttl-seconds: 60
+      max-calls: 6
+      max-list-records: 40
+      python-url: ${AI_PYTHON_URL:http://127.0.0.1:8001}
+      python-service-key: ${PYTHON_SERVICE_KEY:}

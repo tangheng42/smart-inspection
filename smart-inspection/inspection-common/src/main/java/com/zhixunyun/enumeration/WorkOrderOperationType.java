@@ -9,5 +9,6 @@ public enum WorkOrderOperationType {
     VERIFY_PASS,// 验证通过
     VERIFY_REJECT,// 验证拒绝
     REWORK,// 重新处理
+    REOPEN,
     CANCEL// 取消
 }

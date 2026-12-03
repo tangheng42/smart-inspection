@@ -183,4 +183,11 @@
           and status in ('PENDING_ASSIGNMENT', 'PENDING_ACCEPTANCE')
           and version = #{version}
     </update>
+    <update id="reopen">
+        update work_order
+        set status = 'PENDING_ASSIGNMENT', maintainer_id = null,
+            assigned_at = null, due_at = null, cancelled_at = null,
+            cancel_reason = null, version = version + 1
+        where id = #{workOrderId} and status = 'CANCELLED' and version = #{version}
+    </update>
 </mapper>

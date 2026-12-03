@@ -24,6 +24,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 public class NotificationWebSocketHandler extends TextWebSocketHandler {
 
     private final ObjectMapper objectMapper;
+    private final com.zhixunyun.service.TokenValidationService tokenValidationService;
     private final ConcurrentHashMap<Long, Set<WebSocketSession>> sessions =
             new ConcurrentHashMap<>();
 
@@ -55,7 +56,7 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         try {
             TextMessage message = new TextMessage(objectMapper.writeValueAsString(event));
             for (WebSocketSession session : Set.copyOf(userSessions)) {
-                if (!session.isOpen()) {
+                if (!session.isOpen() || !isAuthorized(session)) {
                     remove(session);
                     continue;
                 }
@@ -72,6 +73,22 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    private boolean isAuthorized(WebSocketSession session) {
+        try {
+            var user = tokenValidationService.validate((String) session.getAttributes().get("token"));
+            if (user.getId().equals(session.getAttributes().get("userId"))) return true;
+        } catch (Exception ex) {
+            log.debug("WebSocket身份已失效，sessionId={}", session.getId());
+        }
+        try { session.close(CloseStatus.POLICY_VIOLATION); } catch (IOException ignored) { }
+        return false;
+    }
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 30000)
+    public void closeInvalidSessions() {
+        sessions.values().forEach(values -> Set.copyOf(values).forEach(session -> {
+            if (!session.isOpen() || !isAuthorized(session)) remove(session);
+        }));
+    }
     private void remove(WebSocketSession session) {
         Object userIdValue = session.getAttributes().get("userId");
         if (!(userIdValue instanceof Long userId)) {

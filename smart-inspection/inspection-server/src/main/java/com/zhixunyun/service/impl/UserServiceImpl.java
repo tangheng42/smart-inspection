@@ -65,6 +65,7 @@ public class UserServiceImpl implements UserService {
         claims.put("userId", user.getId());
         claims.put("username", user.getUsername());
         claims.put("roleCode", user.getRoleCode());
+        claims.put("tokenVersion", user.getTokenVersion());
 
         String token = JwtUtil.createJWT(
                 jwtProperties.getSecretKey(),
@@ -108,6 +109,7 @@ public class UserServiceImpl implements UserService {
      */
     @Override
     public PageResult<UserVO> pageUsers(UserQueryDTO userQueryDTO) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
         // 1. 开启分页
         PageHelper.startPage(
                 userQueryDTO.getPageNum(),
@@ -149,6 +151,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @OperationLog(value = "新增用户", businessType = "USER")
     public Long createUser(UserCreateDTO userCreateDTO) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
         // 1. 判断用户名是否存在
         User existingUser = userMapper.getByUsername(userCreateDTO.getUsername());
         if (existingUser != null) {
@@ -207,6 +210,7 @@ public class UserServiceImpl implements UserService {
      */
     @Override
     public UserDetailVO getUser(Long userId) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
 
         User user = userMapper.getById(userId);
 
@@ -232,6 +236,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @OperationLog(value = "修改用户", businessType = "USER")
     public void updateUser(Long userId, UserUpdateDTO dto) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
         User user = userMapper.getById(userId);
         if (user == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
@@ -248,6 +253,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @OperationLog(value = "启停用户", businessType = "USER")
     public void updateUserStatus(Long userId, UserStatusDTO dto) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
 
         // 1. 判断目标用户是否存在
         User user = userMapper.getById(userId);
@@ -277,6 +283,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @OperationLog(value = "重置用户密码", businessType = "USER")
     public void resetPassword(Long userId, ResetPasswordDTO dto) {
+        com.zhixunyun.utils.Authorization.requireAdmin();
 
         // 判断用户是否存在
         User user = userMapper.getById(userId);

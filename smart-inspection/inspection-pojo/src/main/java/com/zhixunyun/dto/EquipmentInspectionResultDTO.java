@@ -24,8 +24,8 @@ public class EquipmentInspectionResultDTO {
     @Size(max = 9, message = "设备现场图片不能超过9张")
     private List<String> imageUrls;
 
-    /** 必须覆盖任务快照中的全部项目，不能重复或额外提交项目。 */
-    @NotEmpty(message = "巡检项目结果不能为空")
+    /** 必须覆盖必填项目；选填项目可省略，不能重复或额外提交项目。 */
+    @NotNull(message = "巡检项目结果不能为空")
     @Valid
     private List<InspectionItemResultDTO> itemResults;
 

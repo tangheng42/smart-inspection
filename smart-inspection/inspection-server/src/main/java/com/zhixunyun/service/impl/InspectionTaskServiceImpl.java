@@ -564,7 +564,7 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         Set<Long> expectedItemIds = new HashSet<>();
         Map<Long, TaskInspectionItemVO> snapshots = new HashMap<>();
         taskItems.forEach(item -> {
-            expectedItemIds.add(item.getInspectionItemId());
+            if (!Boolean.FALSE.equals(item.getRequired())) expectedItemIds.add(item.getInspectionItemId());
             snapshots.put(item.getInspectionItemId(), item);
         });
 
@@ -574,9 +574,17 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
                 if (!submittedItemIds.add(item.getInspectionItemId())) {
                     throw new BusinessException(ErrorCode.INSPECTION_TASK_ITEM_INVALID);
                 }
-                validateResultValue(snapshots.get(item.getInspectionItemId()), item.getResultValue());
+                TaskInspectionItemVO snapshot = snapshots.get(item.getInspectionItemId());
+                validateResultValue(snapshot, item.getResultValue());
+                if (snapshot.getResultType() == InspectionResultType.NUMBER
+                        && (snapshot.getMinValue() != null || snapshot.getMaxValue() != null)) {
+                    BigDecimal value = new BigDecimal(item.getResultValue().trim());
+                    boolean normal = (snapshot.getMinValue() == null || value.compareTo(snapshot.getMinValue()) >= 0)
+                            && (snapshot.getMaxValue() == null || value.compareTo(snapshot.getMaxValue()) <= 0);
+                    if (!Boolean.valueOf(normal).equals(item.getNormal())) throw new BusinessException(ErrorCode.INSPECTION_TASK_RESULT_INCONSISTENT);
+                }
             }
-            if (!submittedItemIds.equals(expectedItemIds)) {
+            if (!submittedItemIds.containsAll(expectedItemIds)) {
                 throw new BusinessException(ErrorCode.INSPECTION_TASK_ITEM_INVALID);
             }
 
@@ -603,6 +611,7 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         if (snapshot == null) {
             throw new BusinessException(ErrorCode.INSPECTION_TASK_ITEM_INVALID);
         }
+        if (value == null || value.isBlank()) throw new BusinessException(ErrorCode.INSPECTION_TASK_ITEM_INVALID);
         String trimmed = value.trim();
         try {
             if (snapshot.getResultType() == InspectionResultType.NUMBER) {
@@ -616,9 +625,6 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         }
     }
 
-    /**
-     * 构建巡检记录
-     */
     private InspectionRecord buildInspectionRecord(
             Long taskId, InspectionTaskSubmitInfo task,
             EquipmentInspectionResultDTO result, Long taskEquipmentId,
@@ -634,9 +640,6 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         return record;
     }
 
-    /**
-     * 构建巡检记录项
-     */
     private InspectionRecordItem buildRecordItem(
             Long recordId, TaskInspectionItemVO snapshot, InspectionItemResultDTO result) {
         InspectionRecordItem item = new InspectionRecordItem();
@@ -653,9 +656,6 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         return item;
     }
 
-    /**
-     * 创建巡检异常记录
-     */
     private FaultRecord createFault(
             Long taskId, Long recordId, Long reporterId,
             EquipmentInspectionResultDTO result, LocalDateTime now) {
@@ -675,9 +675,6 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         return fault;
     }
 
-    /**
-     * 创建巡检异常工单
-     */
     private WorkOrder createWorkOrder(
             FaultRecord fault, InspectionTaskSubmitInfo task, LocalDateTime now) {
         WorkOrder order = new WorkOrder();
@@ -720,9 +717,6 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         return fileIds;
     }
 
-    /**
-     * 保存巡检记录附件
-     */
     private void saveAttachments(
             List<String> urls, String bizType, Long bizId, Map<String, Long> fileIds) {
         if (urls == null) return;
@@ -749,25 +743,17 @@ public class InspectionTaskServiceImpl implements InspectionTaskService {
         }
     }
 
-    /**
-     * 添加URL到集合中
-     */
     private void addUrls(Set<String> target, List<String> urls) {
         if (urls != null) urls.forEach(url -> target.add(url.trim()));
     }
 
-    /**
-     * 去空格并判断是否为空
-     */
     private String trimToNull(String value) {
         if (value == null) return null;
+        if (value == null || value.isBlank()) throw new BusinessException(ErrorCode.INSPECTION_TASK_ITEM_INVALID);
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    /**
-     * 生成业务编号
-     */
     private String generateBusinessNo(String prefix) {
         String time = LocalDateTime.now().format(
                 DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS"));

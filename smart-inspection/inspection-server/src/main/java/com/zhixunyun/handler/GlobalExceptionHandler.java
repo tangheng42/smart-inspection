@@ -33,11 +33,12 @@ public class GlobalExceptionHandler {
 
         Result<Void> result = Result.error(
                 errorCode.getCode(),
-                errorCode.getMessage()
+                ex.getMessage()
         );
 
         return ResponseEntity
                 .status(httpStatus)
+                .header("Cache-Control", "no-store")
                 .body(result);
     }
 
@@ -46,10 +47,10 @@ public class GlobalExceptionHandler {
         return switch (errorCode) {
             case USERNAME_OR_PASSWORD_ERROR,
                  TOKEN_MISSING,
-                 TOKEN_INVALID -> HttpStatus.UNAUTHORIZED;
+                 TOKEN_INVALID, AI_UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
 
             case USER_DISABLED,
-                 FORBIDDEN -> HttpStatus.FORBIDDEN;
+                 FORBIDDEN, AI_FORBIDDEN -> HttpStatus.FORBIDDEN;
 
             case PARAM_VALIDATION_FAILED,
                  INSPECTION_ITEM_RESULT_CONFIG_INVALID,
@@ -80,9 +81,12 @@ public class GlobalExceptionHandler {
                  INSPECTION_PLAN_HAS_TASKS,
                  INSPECTION_TASK_STATUS_CONFLICT,
                  INSPECTION_TASK_ALREADY_STARTED,
-                 WORK_ORDER_STATUS_CONFLICT -> HttpStatus.CONFLICT;
+                 WORK_ORDER_STATUS_CONFLICT, AI_CONVERSATION_BUSY -> HttpStatus.CONFLICT;
 
-            case FILE_TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case FILE_TOO_LARGE, AI_PAYLOAD_TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case AI_LIMIT_REACHED -> HttpStatus.TOO_MANY_REQUESTS;
+            case AI_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case AI_UPSTREAM_FAILED -> HttpStatus.BAD_GATEWAY;
 
             case USER_NOT_FOUND,
                  AREA_NOT_FOUND,
@@ -94,7 +98,7 @@ public class GlobalExceptionHandler {
                  INSPECTION_RECORD_NOT_FOUND,
                  FAULT_RECORD_NOT_FOUND,
                  WORK_ORDER_NOT_FOUND,
-                 NOTIFICATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
+                 NOTIFICATION_NOT_FOUND, AI_CONVERSATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
 
             case SYSTEM_ERROR,
                  FILE_STORAGE_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;

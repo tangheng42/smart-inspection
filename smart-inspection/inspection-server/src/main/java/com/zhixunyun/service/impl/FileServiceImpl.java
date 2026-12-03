@@ -15,20 +15,22 @@ import com.zhixunyun.exception.BusinessException;
 import com.zhixunyun.mapper.AttachmentMapper;
 import com.zhixunyun.properties.MinioProperties;
 import com.zhixunyun.service.FileService;
+import com.zhixunyun.service.FileUploadGuard;
 import com.zhixunyun.vo.FileUploadVO;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
-import io.minio.RemoveObjectArgs;
 import io.minio.SetBucketPolicyArgs;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 校验图片实际文件格式后上传 MinIO，并保存文件归属供业务附件引用。
- * 对象上传成功而数据库写入失败时尝试删除对象；两种存储之间没有分布式事务。
+ * 上传意图先持久化；元数据写入失败或进程退出时由后台任务重试清理。
  */
 @Service
 @RequiredArgsConstructor
@@ -39,6 +41,7 @@ public class FileServiceImpl implements FileService {
     private final MinioClient minioClient;
     private final MinioProperties properties;
     private final AttachmentMapper attachmentMapper;
+    private final FileUploadGuard uploadGuard;
     private volatile boolean bucketReady;
 
     @Override
@@ -61,36 +64,37 @@ public class FileServiceImpl implements FileService {
         String objectKey = buildObjectKey(bizType, format.extension());
         String url = trimTrailingSlash(properties.getPublicUrl()) + "/"
                 + properties.getBucketName() + "/" + objectKey;
-        boolean uploaded = false;
-
         try {
-            ensureBucket();
-            minioClient.putObject(PutObjectArgs.builder()
-                    .bucket(properties.getBucketName())
-                    .object(objectKey)
-                    .stream(new ByteArrayInputStream(bytes), (long) bytes.length, -1L)
-                    .contentType(format.contentType())
-                    .build());
-            uploaded = true;
+            return uploadGuard.upload(properties.getBucketName(), objectKey, () -> {
+                try {
+                    ensureBucket();
+                    minioClient.putObject(PutObjectArgs.builder()
+                            .bucket(properties.getBucketName())
+                            .object(objectKey)
+                            .stream(new ByteArrayInputStream(bytes), (long) bytes.length, -1L)
+                            .contentType(format.contentType())
+                            .build());
 
-            FileObject fileObject = new FileObject();
-            fileObject.setBucketName(properties.getBucketName());
-            fileObject.setObjectKey(objectKey);
-            fileObject.setUrl(url);
-            fileObject.setOriginalName(originalName);
-            fileObject.setContentType(format.contentType());
-            fileObject.setSizeBytes((long) bytes.length);
-            fileObject.setUploaderId(BaseContext.getCurrentId());
-            attachmentMapper.insertFile(fileObject);
 
-            return new FileUploadVO(objectKey, url, originalName,
-                    format.contentType(), (long) bytes.length);
+                    FileObject fileObject = new FileObject();
+                    fileObject.setBucketName(properties.getBucketName());
+                    fileObject.setObjectKey(objectKey);
+                    fileObject.setUrl(url);
+                    fileObject.setOriginalName(originalName);
+                    fileObject.setContentType(format.contentType());
+                    fileObject.setSizeBytes((long) bytes.length);
+                    fileObject.setUploaderId(BaseContext.getCurrentId());
+                    attachmentMapper.insertFile(fileObject);
+
+                    return new FileUploadVO(objectKey, url, originalName,
+                            format.contentType(), (long) bytes.length);
+                } catch (Exception ex) {
+                    throw new BusinessException(ErrorCode.FILE_STORAGE_ERROR);
+                }
+            });
         } catch (BusinessException ex) {
             throw ex;
         } catch (Exception ex) {
-            if (uploaded) {
-                removeQuietly(objectKey);
-            }
             throw new BusinessException(ErrorCode.FILE_STORAGE_ERROR);
         }
     }
@@ -105,34 +109,19 @@ public class FileServiceImpl implements FileService {
             minioClient.makeBucket(MakeBucketArgs.builder()
                     .bucket(properties.getBucketName()).build());
         }
-        if (properties.isPublicRead()) {
-            minioClient.setBucketPolicy(SetBucketPolicyArgs.builder()
-                    .bucket(properties.getBucketName())
-                    .config(publicReadPolicy(properties.getBucketName()))
-                    .build());
-        }
+        // 业务图片必须经鉴权读取；启动时也收回历史配置可能遗留的匿名访问权限。
+        minioClient.setBucketPolicy(SetBucketPolicyArgs.builder()
+                .bucket(properties.getBucketName())
+                .config("{\"Version\":\"2012-10-17\",\"Statement\":[]}").build());
         bucketReady = true;
     }
 
-    private String publicReadPolicy(String bucket) {
-        return """
-                {"Version":"2012-10-17","Statement":[{"Effect":"Allow",
-                "Principal":{"AWS":["*"]},"Action":["s3:GetObject"],
-                "Resource":["arn:aws:s3:::%s/*"]}]}
-                """.formatted(bucket).replace("\n", "");
+    @EventListener(ApplicationReadyEvent.class)
+    public void initializePrivateBucket() throws Exception {
+        ensureBucket();
     }
 
-    private void removeQuietly(String objectKey) {
-        try {
-            minioClient.removeObject(RemoveObjectArgs.builder()
-                    .bucket(properties.getBucketName())
-                    .object(objectKey)
-                    .build());
-        } catch (Exception ignored) {
-            // 这里只能尽力清理；若删除也失败，可能遗留未关联的对象。
-        }
-    }
-
+    //todo 研究上传格式校验
     private ImageFormat detectFormat(byte[] bytes) {
         if (bytes.length >= 3
                 && (bytes[0] & 0xff) == 0xff

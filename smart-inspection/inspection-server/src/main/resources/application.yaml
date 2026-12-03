@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: "optional:file:${MINIO_LOCAL_CONFIG:.local/minio.properties}"
   application:
     name: inspection-server
 

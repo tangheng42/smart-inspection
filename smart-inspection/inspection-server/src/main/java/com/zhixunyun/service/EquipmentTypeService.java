@@ -15,8 +15,6 @@ public interface EquipmentTypeService {
 
     /**
      * 分页查询
-     * @param dto
-     * @return
      */
     PageResult<EquipmentTypeVO> pageQuery(EquipmentTypeQueryDTO dto);
 

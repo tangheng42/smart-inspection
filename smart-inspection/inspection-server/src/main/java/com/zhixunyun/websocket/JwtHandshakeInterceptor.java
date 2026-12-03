@@ -2,9 +2,6 @@ package com.zhixunyun.websocket;
 
 import java.util.Map;
 
-import com.zhixunyun.properties.JwtProperties;
-import com.zhixunyun.utils.JwtUtil;
-import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
@@ -23,7 +20,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RequiredArgsConstructor
 public class JwtHandshakeInterceptor implements HandshakeInterceptor {
 
-    private final JwtProperties jwtProperties;
+    private final com.zhixunyun.service.TokenValidationService tokenValidationService;
 
     @Override
     public boolean beforeHandshake(
@@ -41,14 +38,10 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             token = token.substring(7);
         }
         try {
-            Claims claims = JwtUtil.parseJWT(jwtProperties.getSecretKey(), token);
-            Number userId = claims.get("userId", Number.class);
-            String roleCode = claims.get("roleCode", String.class);
-            if (userId == null || !StringUtils.hasText(roleCode)) {
-                throw new IllegalArgumentException("JWT缺少用户信息");
-            }
-            attributes.put("userId", userId.longValue());
-            attributes.put("roleCode", roleCode);
+            com.zhixunyun.entity.User user = tokenValidationService.validate(token);
+            attributes.put("userId", user.getId());
+            attributes.put("roleCode", user.getRoleCode());
+            attributes.put("token", token);
             return true;
         } catch (Exception ex) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);

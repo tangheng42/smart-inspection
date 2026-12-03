@@ -18,6 +18,8 @@ public class User {
 
     private Integer enabled;
 
+    private Long tokenVersion;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

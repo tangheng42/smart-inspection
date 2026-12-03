@@ -74,7 +74,17 @@ public enum ErrorCode {
 
     FILE_INVALID(14001, "仅支持有效的 JPEG、PNG 或 WEBP 图片"),
     FILE_TOO_LARGE(14002, "图片大小不能超过10MB"),
-    FILE_STORAGE_ERROR(14003, "图片存储失败");
+    FILE_STORAGE_ERROR(14003, "图片存储失败"),
+
+    AI_INVALID_ARGUMENT(15001, "工具名称或参数无效"),
+    AI_UNAUTHORIZED(15002, "内部调用凭据无效或运行授权已过期"),
+    AI_FORBIDDEN(15003, "无权访问助手资源或用户状态已变化"),
+    AI_LIMIT_REACHED(15004, "本轮工具调用或查询条数额度已用尽"),
+    AI_UNAVAILABLE(15005, "工具授权服务暂不可用"),
+    AI_PAYLOAD_TOO_LARGE(15006, "工具请求或结果过大，请缩小查询范围"),
+    AI_UPSTREAM_FAILED(15007, "助手服务暂不可用或本轮查询受限，请稍后重试"),
+    AI_CONVERSATION_NOT_FOUND(15008, "会话不存在或已过期"),
+    AI_CONVERSATION_BUSY(15009, "该会话正在处理，请等待本轮结束");
 
 
 

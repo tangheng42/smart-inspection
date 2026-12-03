@@ -28,6 +28,11 @@ public class InspectionTaskScheduler {
     private final InspectionPlanMapper planMapper;
     private final InspectionTaskGenerationService generationService;
 
+    /**
+     * 默认每 30 秒扫描一次，每轮最多处理 50 个到期计划。
+     * 通过独立服务调用建立每个计划的事务边界；失败计划保留到期状态供后续扫描重试。
+     */
+    //todo 研究计划和任务
     @Scheduled(cron = "${zhixunyun.task.generate-cron:0/30 * * * * ?}")
     public void generateDueTasks() {
         LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
@@ -41,6 +46,9 @@ public class InspectionTaskScheduler {
         }
     }
 
+    /**
+     * 默认每 5 分钟扫描一次，只将尚未开始且超过截止时间的任务标记为逾期。
+     */
     @Scheduled(cron = "${zhixunyun.task.overdue-cron:0 0/5 * * * ?}")
     public void markOverdueTasks() {
         int affected = generationService.markOverdue(

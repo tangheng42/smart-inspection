@@ -59,6 +59,29 @@ class WorkOrderServiceImplTest {
         when(userMapper.getById(3L)).thenReturn(user(3L, RoleCode.MAINTAINER));
     }
 
+    @Test
+    void adminCanReopenCancelledOrderAndPreserveHistory() {
+        BaseContext.setCurrentRole("ADMIN");
+        when(mapper.getById(10L)).thenReturn(order(WorkOrderStatus.CANCELLED, 3L));
+        when(mapper.reopen(10L, 0)).thenReturn(1);
+        service.reopen(10L, "继续维修");
+        verify(mapper).reopen(10L, 0);
+        verify(mapper).insertOperation(org.mockito.ArgumentMatchers.argThat(op ->
+            op.getOperationType() == com.zhixunyun.enumeration.WorkOrderOperationType.REOPEN));
+    }
+    @Test
+    void maintainerCannotReopen() {
+        assertThatExceptionOfType(BusinessException.class).isThrownBy(() -> service.reopen(10L, "继续维修"));
+        verify(mapper, never()).getById(anyLong());
+    }
+    @Test
+    void reopenDetectsConcurrentChange() {
+        BaseContext.setCurrentRole("ADMIN");
+        when(mapper.getById(10L)).thenReturn(order(WorkOrderStatus.CANCELLED, 3L));
+        assertThatExceptionOfType(BusinessException.class).isThrownBy(() -> service.reopen(10L, "继续维修"));
+        verify(mapper, never()).insertOperation(any());
+    }
+
     @AfterEach
     void tearDown() {
         BaseContext.remove();

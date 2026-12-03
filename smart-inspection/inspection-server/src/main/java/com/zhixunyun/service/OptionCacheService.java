@@ -33,6 +33,10 @@ public class OptionCacheService {
     @Value("${zhixunyun.redis.option-ttl:30m}")
     private Duration optionTtl;
 
+    /**
+     * 读取指定类型的选项列表。
+     * @return 缓存结果；未启用、未命中或读取失败时为 null，调用方须自行回源；空列表表示缓存命中但无选项
+     */
     public <T> List<T> getList(String key, Class<T> elementType) {
         if (!enabled) {
             return null;

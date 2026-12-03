@@ -10,7 +10,7 @@ public class InspectionTaskSubmitRequest {
 
 
     /**
-     * 各设备巡检结果
+     * 必须覆盖任务快照中的全部设备和项目，不可重复、遗漏或夹带其他任务的设备。
      */
     @NotEmpty(message = "巡检结果不能为空")
     @Valid

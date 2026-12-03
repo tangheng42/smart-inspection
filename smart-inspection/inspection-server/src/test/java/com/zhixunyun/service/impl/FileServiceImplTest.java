@@ -25,7 +25,13 @@ class FileServiceImplTest {
     private final AttachmentMapper attachmentMapper = mock(AttachmentMapper.class);
     private final MinioProperties properties = properties();
     private final FileServiceImpl service = new FileServiceImpl(
-            minioClient, properties, attachmentMapper);
+            minioClient, properties, attachmentMapper, uploadGuard());
+
+    private com.zhixunyun.service.FileUploadGuard uploadGuard() {
+        var guard = mock(com.zhixunyun.service.FileUploadGuard.class);
+        when(guard.upload(any(), any(), any())).thenAnswer(inv -> ((java.util.function.Supplier<?>) inv.getArgument(2)).get());
+        return guard;
+    }
 
     @AfterEach
     void tearDown() {
@@ -47,6 +53,14 @@ class FileServiceImplTest {
         assertThat(result.getUrl()).startsWith("http://localhost:9000/smart-inspection/fault/");
         verify(minioClient).putObject(any());
         verify(attachmentMapper).insertFile(any(FileObject.class));
+    }
+
+    @Test
+    void startupRemovesPublicBucketPolicy() throws Exception {
+        when(minioClient.bucketExists(any())).thenReturn(true);
+        service.initializePrivateBucket();
+        verify(minioClient).setBucketPolicy(org.mockito.ArgumentMatchers.argThat(args ->
+                args.config().contains("\"Statement\":[]")));
     }
 
     @Test

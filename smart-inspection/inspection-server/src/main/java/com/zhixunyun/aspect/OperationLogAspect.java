@@ -75,9 +75,13 @@ public class OperationLogAspect {
         }
     }
 
+    /**
+     * 学习要点：代理暴露的方法可能来自接口，先定位目标类的具体实现方法，再读取日志注解。
+     * 反射在此用于获得业务方法的注解元数据，不执行该业务方法。
+     */
     private OperationLog resolveAnnotation(ProceedingJoinPoint joinPoint) {
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
-        Method method = signature.getMethod();
+        Method method = signature.getMethod();//todo 没看懂
         if (joinPoint.getTarget() != null) {
             method = AopUtils.getMostSpecificMethod(
                     method, joinPoint.getTarget().getClass());

@@ -45,7 +45,7 @@ public interface UserMapper {
     @Update("""
     update sys_user
     set display_name = #{displayName},
-        role_code = #{roleCode}
+        role_code = #{roleCode}, token_version = token_version + 1
     where id = #{id}
     """)
     void updateById(User user);
@@ -55,7 +55,7 @@ public interface UserMapper {
      */
     @Update("""
     update sys_user
-    set enabled = #{enabled}
+    set enabled = #{enabled}, token_version = token_version + 1
     where id = #{id}
     """)
     void updateStatus(User user);
@@ -65,7 +65,7 @@ public interface UserMapper {
      */
     @Update("""
         update sys_user
-        set password_hash = #{passwordHash}
+        set password_hash = #{passwordHash}, token_version = token_version + 1
         where id = #{userId}
         """)
     void updatePassword(Long userId, String passwordHash);
